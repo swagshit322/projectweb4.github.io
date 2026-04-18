@@ -93,18 +93,9 @@
             box-shadow: 0 0 0 4px rgba(201, 119, 46, 0.15);
         }
         
-        /* Стили для полей с ошибками */
         input.error-input, select.error-input, textarea.error-input {
             border-color: #dc2626 !important;
             background-color: #fef2f2 !important;
-        }
-        
-        .error-message {
-            color: #dc2626;
-            font-size: 0.75rem;
-            margin-top: 0.4rem;
-            padding-left: 0.5rem;
-            display: block;
         }
         
         #messages {
@@ -252,8 +243,8 @@
                 <label for="fullname">👤 ФИО *</label>
                 <div class="input-wrapper">
                     <input type="text" id="fullname" name="fio" 
-                           <?php if ($errors['fio']) echo 'class="error-input"'; ?> 
-                           value="<?php echo htmlspecialchars($values['fio']); ?>" 
+                           <?php if (!empty($errors['fio'])) echo 'class="error-input"'; ?> 
+                           value="<?php echo isset($values['fio']) ? htmlspecialchars($values['fio']) : ''; ?>" 
                            placeholder="Иванов Иван Иванович" required>
                 </div>
             </div>
@@ -263,8 +254,8 @@
                 <label for="phone">📞 Телефон</label>
                 <div class="input-wrapper">
                     <input type="tel" id="phone" name="phone" 
-                           <?php if ($errors['phone']) echo 'class="error-input"'; ?> 
-                           value="<?php echo htmlspecialchars($values['phone']); ?>" 
+                           <?php if (!empty($errors['phone'])) echo 'class="error-input"'; ?> 
+                           value="<?php echo isset($values['phone']) ? htmlspecialchars($values['phone']) : ''; ?>" 
                            placeholder="+7 (900) 123-45-67">
                 </div>
             </div>
@@ -274,8 +265,8 @@
                 <label for="email">✉️ E-mail *</label>
                 <div class="input-wrapper">
                     <input type="email" id="email" name="email" 
-                           <?php if ($errors['email']) echo 'class="error-input"'; ?> 
-                           value="<?php echo htmlspecialchars($values['email']); ?>" 
+                           <?php if (!empty($errors['email'])) echo 'class="error-input"'; ?> 
+                           value="<?php echo isset($values['email']) ? htmlspecialchars($values['email']) : ''; ?>" 
                            placeholder="dev@example.com" required>
                 </div>
             </div>
@@ -285,19 +276,19 @@
                 <label for="birthdate">🎂 Дата рождения</label>
                 <div class="input-wrapper">
                     <input type="date" id="birthdate" name="birthdate" 
-                           <?php if ($errors['birthdate']) echo 'class="error-input"'; ?> 
-                           value="<?php echo htmlspecialchars($values['birthdate']); ?>">
+                           <?php if (!empty($errors['birthdate'])) echo 'class="error-input"'; ?> 
+                           value="<?php echo isset($values['birthdate']) ? htmlspecialchars($values['birthdate']) : ''; ?>">
                 </div>
             </div>
             
             <!-- Пол -->
             <div class="field-group">
                 <label>⚥ Пол</label>
-                <div class="input-wrapper radio-group <?php if ($errors['gender']) echo 'error-group'; ?>">
-                    <label><input type="radio" name="gender" value="male" <?php if ($values['gender'] == 'male') echo 'checked'; ?>> Мужской</label>
-                    <label><input type="radio" name="gender" value="female" <?php if ($values['gender'] == 'female') echo 'checked'; ?>> Женский</label>
-                    <label><input type="radio" name="gender" value="other" <?php if ($values['gender'] == 'other') echo 'checked'; ?>> Другой</label>
-                    <label><input type="radio" name="gender" value="unspecified" <?php if ($values['gender'] == 'unspecified' || empty($values['gender'])) echo 'checked'; ?>> Не указан</label>
+                <div class="input-wrapper radio-group <?php if (!empty($errors['gender'])) echo 'error-group'; ?>">
+                    <label><input type="radio" name="gender" value="male" <?php echo (isset($values['gender']) && $values['gender'] == 'male') ? 'checked' : ''; ?>> Мужской</label>
+                    <label><input type="radio" name="gender" value="female" <?php echo (isset($values['gender']) && $values['gender'] == 'female') ? 'checked' : ''; ?>> Женский</label>
+                    <label><input type="radio" name="gender" value="other" <?php echo (isset($values['gender']) && $values['gender'] == 'other') ? 'checked' : ''; ?>> Другой</label>
+                    <label><input type="radio" name="gender" value="unspecified" <?php echo (!isset($values['gender']) || $values['gender'] == 'unspecified' || empty($values['gender'])) ? 'checked' : ''; ?>> Не указан</label>
                 </div>
             </div>
             
@@ -306,19 +297,19 @@
                 <label>💻 Любимые языки *</label>
                 <div class="input-wrapper">
                     <select name="fav_langs[]" id="fav_langs" multiple size="6" 
-                            <?php if ($errors['languages']) echo 'class="error-input"']; ?>>
-                        <option value="Pascal" <?php if (in_array('Pascal', $values['languages'])) echo 'selected'; ?>>Pascal</option>
-                        <option value="C" <?php if (in_array('C', $values['languages'])) echo 'selected'; ?>>C</option>
-                        <option value="C++" <?php if (in_array('C++', $values['languages'])) echo 'selected'; ?>>C++</option>
-                        <option value="JavaScript" <?php if (in_array('JavaScript', $values['languages'])) echo 'selected'; ?>>JavaScript</option>
-                        <option value="PHP" <?php if (in_array('PHP', $values['languages'])) echo 'selected'; ?>>PHP</option>
-                        <option value="Python" <?php if (in_array('Python', $values['languages'])) echo 'selected'; ?>>Python</option>
-                        <option value="Java" <?php if (in_array('Java', $values['languages'])) echo 'selected'; ?>>Java</option>
-                        <option value="Haskell" <?php if (in_array('Haskell', $values['languages'])) echo 'selected'; ?>>Haskell</option>
-                        <option value="Clojure" <?php if (in_array('Clojure', $values['languages'])) echo 'selected']; ?>>Clojure</option>
-                        <option value="Prolog" <?php if (in_array('Prolog', $values['languages'])) echo 'selected'; ?>>Prolog</option>
-                        <option value="Scala" <?php if (in_array('Scala', $values['languages'])) echo 'selected'; ?>>Scala</option>
-                        <option value="Go" <?php if (in_array('Go', $values['languages'])) echo 'selected'; ?>>Go</option>
+                            <?php if (!empty($errors['languages'])) echo 'class="error-input"'; ?>>
+                        <option value="Pascal" <?php echo (isset($values['languages']) && in_array('Pascal', $values['languages'])) ? 'selected' : ''; ?>>Pascal</option>
+                        <option value="C" <?php echo (isset($values['languages']) && in_array('C', $values['languages'])) ? 'selected' : ''; ?>>C</option>
+                        <option value="C++" <?php echo (isset($values['languages']) && in_array('C++', $values['languages'])) ? 'selected' : ''; ?>>C++</option>
+                        <option value="JavaScript" <?php echo (isset($values['languages']) && in_array('JavaScript', $values['languages'])) ? 'selected' : ''; ?>>JavaScript</option>
+                        <option value="PHP" <?php echo (isset($values['languages']) && in_array('PHP', $values['languages'])) ? 'selected' : ''; ?>>PHP</option>
+                        <option value="Python" <?php echo (isset($values['languages']) && in_array('Python', $values['languages'])) ? 'selected' : ''; ?>>Python</option>
+                        <option value="Java" <?php echo (isset($values['languages']) && in_array('Java', $values['languages'])) ? 'selected' : ''; ?>>Java</option>
+                        <option value="Haskell" <?php echo (isset($values['languages']) && in_array('Haskell', $values['languages'])) ? 'selected' : ''; ?>>Haskell</option>
+                        <option value="Clojure" <?php echo (isset($values['languages']) && in_array('Clojure', $values['languages'])) ? 'selected' : ''; ?>>Clojure</option>
+                        <option value="Prolog" <?php echo (isset($values['languages']) && in_array('Prolog', $values['languages'])) ? 'selected' : ''; ?>>Prolog</option>
+                        <option value="Scala" <?php echo (isset($values['languages']) && in_array('Scala', $values['languages'])) ? 'selected' : ''; ?>>Scala</option>
+                        <option value="Go" <?php echo (isset($values['languages']) && in_array('Go', $values['languages'])) ? 'selected' : ''; ?>>Go</option>
                     </select>
                     <div class="hint-text">⌘ Удерживайте Ctrl (Cmd) для выбора нескольких языков</div>
                 </div>
@@ -329,16 +320,16 @@
                 <label for="bio">📝 Биография</label>
                 <div class="input-wrapper">
                     <textarea id="bio" name="bio" rows="4" 
-                              <?php if ($errors['bio']) echo 'class="error-input"'; ?> 
-                              placeholder="Расскажите о своем опыте в разработке, увлечениях, проектах..."><?php echo htmlspecialchars($values['bio']); ?></textarea>
+                              <?php if (!empty($errors['bio'])) echo 'class="error-input"'; ?> 
+                              placeholder="Расскажите о своем опыте в разработке, увлечениях, проектах..."><?php echo isset($values['bio']) ? htmlspecialchars($values['bio']) : ''; ?></textarea>
                 </div>
             </div>
             
             <!-- Контракт -->
             <div class="field-group">
                 <label>📑 Согласие</label>
-                <div class="input-wrapper checkbox-wrapper <?php if ($errors['contract']) echo 'error-wrapper'; ?>">
-                    <input type="checkbox" id="contractCheck" name="contract_agreed" <?php if ($values['contract'] == 'on') echo 'checked'; ?> required>
+                <div class="input-wrapper checkbox-wrapper <?php if (!empty($errors['contract'])) echo 'error-wrapper'; ?>">
+                    <input type="checkbox" id="contractCheck" name="contract_agreed" <?php echo (isset($values['contract']) && $values['contract'] == 'on') ? 'checked' : ''; ?> required>
                     <label for="contractCheck">Я ознакомлен(а) с условиями пользовательского соглашения *</label>
                 </div>
             </div>
