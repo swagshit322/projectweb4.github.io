@@ -1,346 +1,374 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Анкета разработчика | Soft Vision</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+<?php
+/**
+ * Реализовать проверку заполнения обязательных полей формы в предыдущей
+ * с использованием Cookies, а также заполнение формы по умолчанию ранее
+ * введенными значениями.
+ */
+
+// Отправляем браузеру правильную кодировку
+header('Content-Type: text/html; charset=UTF-8');
+
+// Настройки подключения к БД
+$host = 'localhost';
+$dbname = 'u82665';
+$username = 'u82665';
+$password = '3079533';
+
+// Подключение к БД
+try {
+    $pdo = new PDO(
+        "mysql:host=$host;dbname=$dbname;charset=utf8mb4",
+        $username,
+        $password,
+        [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
+        ]
+    );
+} catch (PDOException $e) {
+    die("Ошибка подключения к базе данных: " . $e->getMessage());
+}
+
+// Функции валидации
+function validateFullname($fullname) {
+    if (empty($fullname)) {
+        return 'ФИО обязательно для заполнения';
+    }
+    if (strlen($fullname) > 150) {
+        return 'ФИО не должно превышать 150 символов';
+    }
+    if (!preg_match('/^[a-zA-Zа-яА-ЯёЁ\s\-]+$/u', $fullname)) {
+        preg_match_all('/[^a-zA-Zа-яА-ЯёЁ\s\-]/u', $fullname, $matches);
+        $invalidChars = array_unique($matches[0]);
+        return 'ФИО содержит недопустимые символы: ' . implode(', ', $invalidChars);
+    }
+    return null;
+}
+
+function validatePhone($phone) {
+    if (!empty($phone)) {
+        if (strlen($phone) > 50) {
+            return 'Телефон не должен превышать 50 символов';
         }
-        
-        body {
-            background: radial-gradient(circle at 10% 30%, #f5f0e7, #e3d9cd);
-            font-family: 'Inter', 'Segoe UI', 'Manrope', system-ui, sans-serif;
-            padding: 2rem 1.5rem;
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
+        if (!preg_match('/^[\+\d\s\-\(\)]+$/', $phone)) {
+            preg_match_all('/[^+\d\s\-\(\)]/', $phone, $matches);
+            $invalidChars = array_unique($matches[0]);
+            return 'Телефон содержит недопустимые символы: ' . implode(', ', $invalidChars);
         }
-        
-        .form-container {
-            max-width: 980px;
-            width: 100%;
-            background: #fefdf9;
-            border-radius: 2.5rem;
-            box-shadow: 0 30px 50px -20px rgba(0, 0, 0, 0.4);
-            overflow: hidden;
+    }
+    return null;
+}
+
+function validateEmail($email) {
+    if (empty($email)) {
+        return 'E-mail обязателен для заполнения';
+    }
+    if (strlen($email) > 100) {
+        return 'E-mail не должен превышать 100 символов';
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return 'Некорректный формат e-mail';
+    }
+    return null;
+}
+
+function validateBirthdate($birthdate) {
+    if (!empty($birthdate)) {
+        $date = DateTime::createFromFormat('Y-m-d', $birthdate);
+        if (!$date || $date->format('Y-m-d') !== $birthdate) {
+            return 'Некорректная дата рождения';
         }
-        
-        .form-header {
-            background: linear-gradient(115deg, #2c2b28 0%, #1e1d1b 100%);
-            padding: 2rem 2.8rem;
-            color: #faf6eb;
-            border-bottom: 1px solid #ffdd99;
+        if ($date > new DateTime()) {
+            return 'Дата рождения не может быть в будущем';
         }
-        
-        .form-header h1 {
-            font-weight: 650;
-            font-size: 2rem;
-            margin-bottom: 0.4rem;
+        if ($date < new DateTime('1900-01-01')) {
+            return 'Дата рождения не может быть ранее 1900 года';
         }
-        
-        .form-header p {
-            font-size: 0.9rem;
-            opacity: 0.8;
-        }
-        
-        .form-body {
-            padding: 2rem 2.5rem;
-            background: #ffffff;
-        }
-        
-        .field-group {
-            margin-bottom: 1.9rem;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: flex-start;
-            gap: 0.9rem;
-        }
-        
-        .field-group label {
-            width: 170px;
-            font-weight: 600;
-            color: #2d3e50;
-            font-size: 0.9rem;
-            padding-top: 0.7rem;
-            flex-shrink: 0;
-        }
-        
-        .field-group .input-wrapper {
-            flex: 1;
-            min-width: 230px;
-        }
-        
-        input, select, textarea {
-            width: 100%;
-            padding: 0.8rem 1.1rem;
-            border: 1.8px solid #ece3d8;
-            border-radius: 1.2rem;
-            font-size: 0.95rem;
-            font-family: inherit;
-            transition: all 0.2s;
-            outline: none;
-            background-color: #ffffff;
-            color: #1e2a36;
-        }
-        
-        input:focus, select:focus, textarea:focus {
-            border-color: #c9772e;
-            box-shadow: 0 0 0 4px rgba(201, 119, 46, 0.15);
-        }
-        
-        /* Стили для полей с ошибками */
-        input.error-input, select.error-input, textarea.error-input {
-            border-color: #dc2626 !important;
-            background-color: #fef2f2 !important;
-        }
-        
-        #messages {
-            margin-bottom: 1.5rem;
-        }
-        
-        .error {
-            background: #fee2e2;
-            color: #991b1b;
-            padding: 0.75rem 1rem;
-            border-radius: 0.75rem;
-            margin-bottom: 0.5rem;
-            border-left: 4px solid #dc2626;
-        }
-        
-        .success {
-            background: #dcfce7;
-            color: #166534;
-            padding: 0.75rem 1rem;
-            border-radius: 0.75rem;
-            margin-bottom: 0.5rem;
-            border-left: 4px solid #22c55e;
-        }
-        
-        .radio-group {
-            display: flex;
-            gap: 1.6rem;
-            align-items: center;
-            flex-wrap: wrap;
-            background: #fefaf4;
-            padding: 0.5rem 1.2rem;
-            border-radius: 2rem;
-            border: 1.5px solid #f1e6da;
-        }
-        
-        .radio-group.error-group {
-            border-color: #dc2626 !important;
-            background-color: #fef2f2 !important;
-        }
-        
-        .radio-group label {
-            width: auto;
-            font-weight: 500;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            cursor: pointer;
-            padding-top: 0;
-        }
-        
-        .checkbox-wrapper {
-            display: flex;
-            align-items: center;
-            gap: 0.85rem;
-            background: #fefaf4;
-            padding: 0.7rem 1.3rem;
-            border-radius: 2rem;
-            border: 1.5px solid #f1e6da;
-        }
-        
-        .checkbox-wrapper.error-wrapper {
-            border-color: #dc2626 !important;
-            background-color: #fef2f2 !important;
-        }
-        
-        .checkbox-wrapper input {
-            width: 20px;
-            height: 20px;
-            accent-color: #c9772e;
-        }
-        
-        .checkbox-wrapper label {
-            font-weight: 500;
-            cursor: pointer;
-        }
-        
-        select[multiple] {
-            min-height: 150px;
-        }
-        
-        select[multiple] option:checked {
-            background: #d9a066 linear-gradient(0deg, #d17e3b 0%, #c4692a 100%);
-            color: white;
-        }
-        
-        .action-buttons {
-            margin-top: 2.3rem;
-            text-align: right;
-            border-top: 2px dashed #f0e4d4;
-            padding-top: 1.8rem;
-        }
-        
-        .save-btn {
-            background: linear-gradient(105deg, #2c3e2f, #1f2e22);
-            border: none;
-            padding: 0.85rem 2.5rem;
-            font-size: 1rem;
-            font-weight: 600;
-            border-radius: 3rem;
-            color: #fef6e8;
-            cursor: pointer;
-            transition: all 0.25s;
-        }
-        
-        .save-btn:hover {
-            transform: translateY(-3px);
-            background: linear-gradient(105deg, #3e5a41, #2b4230);
-            box-shadow: 0 18px 28px -14px rgba(0, 0, 0, 0.35);
-        }
-        
-        .hint-text {
-            font-size: 0.7rem;
-            color: #a18f78;
-            margin-top: 0.4rem;
-            padding-left: 0.3rem;
-        }
-        
-        @media (max-width: 720px) {
-            .form-body { padding: 1.5rem; }
-            .field-group { flex-direction: column; }
-            .field-group label { width: 100%; }
-            .form-header { padding: 1.4rem 1.6rem; }
-        }
-    </style>
-</head>
-<body>
-<div class="form-container">
-    <div class="form-header">
-        <h1>📄 Регистрационная анкета</h1>
-        <p>Заполните данные о себе — все поля проверяются на сервере</p>
-    </div>
+    }
+    return null;
+}
+
+function validateGender($gender) {
+    $allowed = ['male', 'female', 'other', 'unspecified'];
+    if (!in_array($gender, $allowed)) {
+        return 'Некорректное значение пола';
+    }
+    return null;
+}
+
+function validateLanguages($languages, $pdo) {
+    if (empty($languages)) {
+        return 'Выберите хотя бы один язык программирования';
+    }
+    if (count($languages) > 12) {
+        return 'Выбрано слишком много языков (максимум 12)';
+    }
     
-    <div class="form-body">
-        <?php if (!empty($messages)): ?>
-            <div id="messages">
-                <?php foreach ($messages as $message): ?>
-                    <?php echo $message; ?>
-                <?php endforeach; ?>
-            </div>
-        <?php endif; ?>
+    $invalidLanguages = [];
+    foreach ($languages as $lang) {
+        if (!preg_match('/^[a-zA-Z\+\#]+$/', $lang)) {
+            $invalidLanguages[] = $lang;
+        }
+    }
+    
+    if (!empty($invalidLanguages)) {
+        return 'Недопустимые символы в языках: ' . implode(', ', $invalidLanguages);
+    }
+    
+    $placeholders = str_repeat('?,', count($languages) - 1) . '?';
+    $stmt = $pdo->prepare("SELECT name FROM programming_languages WHERE name IN ($placeholders)");
+    $stmt->execute($languages);
+    $existing = $stmt->fetchAll(PDO::FETCH_COLUMN);
+    
+    $notFound = array_diff($languages, $existing);
+    if (!empty($notFound)) {
+        return 'Следующие языки не поддерживаются: ' . implode(', ', $notFound);
+    }
+    return null;
+}
+
+function validateBiography($bio) {
+    if (!empty($bio)) {
+        if (strlen($bio) > 10000) {
+            return 'Биография не должна превышать 10000 символов';
+        }
+        if (!preg_match('/^[А-Яа-яЁёA-Za-z0-9\s\.,!?\-:;\(\)\"\'@#$%^&*+=<>]{0,10000}$/u', $bio)) {
+            return 'Биография содержит недопустимые символы';
+        }
+    }
+    return null;
+}
+
+function validateContract($contract) {
+    if ($contract != 'on') {
+        return 'Необходимо подтвердить ознакомление с контрактом';
+    }
+    return null;
+}
+
+// Обработка GET-запроса (показ формы)
+if ($_SERVER['REQUEST_METHOD'] == 'GET') {
+    $messages = array();
+    
+    // Проверяем куку успешного сохранения
+    if (!empty($_COOKIE['save'])) {
+        setcookie('save', '', 100000);
+        $messages[] = '<div class="success">✅ Спасибо, данные успешно сохранены!</div>';
+    }
+    
+    // Инициализируем массивы для ошибок и значений
+    $errors = array();
+    $values = array();
+    
+    // Список всех полей
+    $fields = ['fio', 'phone', 'email', 'birthdate', 'gender', 'languages', 'bio', 'contract'];
+    
+    // Заполняем массивы ошибок и значений
+    foreach ($fields as $field) {
+        $errors[$field] = !empty($_COOKIE[$field . '_error']);
+        $values[$field] = '';
+    }
+    
+    // Выводим сообщения об ошибках и удаляем куки
+    if ($errors['fio'] && !empty($_COOKIE['fio_error_msg'])) {
+        $messages[] = '<div class="error">❌ Ошибка в поле "ФИО": ' . htmlspecialchars($_COOKIE['fio_error_msg']) . '</div>';
+        setcookie('fio_error', '', 100000);
+        setcookie('fio_error_msg', '', 100000);
+        setcookie('fio_value', '', 100000);
+    }
+    if ($errors['phone'] && !empty($_COOKIE['phone_error_msg'])) {
+        $messages[] = '<div class="error">❌ Ошибка в поле "Телефон": ' . htmlspecialchars($_COOKIE['phone_error_msg']) . '</div>';
+        setcookie('phone_error', '', 100000);
+        setcookie('phone_error_msg', '', 100000);
+        setcookie('phone_value', '', 100000);
+    }
+    if ($errors['email'] && !empty($_COOKIE['email_error_msg'])) {
+        $messages[] = '<div class="error">❌ Ошибка в поле "E-mail": ' . htmlspecialchars($_COOKIE['email_error_msg']) . '</div>';
+        setcookie('email_error', '', 100000);
+        setcookie('email_error_msg', '', 100000);
+        setcookie('email_value', '', 100000);
+    }
+    if ($errors['birthdate'] && !empty($_COOKIE['birthdate_error_msg'])) {
+        $messages[] = '<div class="error">❌ Ошибка в поле "Дата рождения": ' . htmlspecialchars($_COOKIE['birthdate_error_msg']) . '</div>';
+        setcookie('birthdate_error', '', 100000);
+        setcookie('birthdate_error_msg', '', 100000);
+        setcookie('birthdate_value', '', 100000);
+    }
+    if ($errors['gender'] && !empty($_COOKIE['gender_error_msg'])) {
+        $messages[] = '<div class="error">❌ Ошибка в поле "Пол": ' . htmlspecialchars($_COOKIE['gender_error_msg']) . '</div>';
+        setcookie('gender_error', '', 100000);
+        setcookie('gender_error_msg', '', 100000);
+        setcookie('gender_value', '', 100000);
+    }
+    if ($errors['languages'] && !empty($_COOKIE['languages_error_msg'])) {
+        $messages[] = '<div class="error">❌ Ошибка в поле "Языки программирования": ' . htmlspecialchars($_COOKIE['languages_error_msg']) . '</div>';
+        setcookie('languages_error', '', 100000);
+        setcookie('languages_error_msg', '', 100000);
+        setcookie('languages_value', '', 100000);
+    }
+    if ($errors['bio'] && !empty($_COOKIE['bio_error_msg'])) {
+        $messages[] = '<div class="error">❌ Ошибка в поле "Биография": ' . htmlspecialchars($_COOKIE['bio_error_msg']) . '</div>';
+        setcookie('bio_error', '', 100000);
+        setcookie('bio_error_msg', '', 100000);
+        setcookie('bio_value', '', 100000);
+    }
+    if ($errors['contract'] && !empty($_COOKIE['contract_error_msg'])) {
+        $messages[] = '<div class="error">❌ Ошибка в поле "Согласие": ' . htmlspecialchars($_COOKIE['contract_error_msg']) . '</div>';
+        setcookie('contract_error', '', 100000);
+        setcookie('contract_error_msg', '', 100000);
+        setcookie('contract_value', '', 100000);
+    }
+    
+    // Получаем сохранённые значения полей из кук (на 1 год)
+    $values['fio'] = empty($_COOKIE['fio_value']) ? '' : $_COOKIE['fio_value'];
+    $values['phone'] = empty($_COOKIE['phone_value']) ? '' : $_COOKIE['phone_value'];
+    $values['email'] = empty($_COOKIE['email_value']) ? '' : $_COOKIE['email_value'];
+    $values['birthdate'] = empty($_COOKIE['birthdate_value']) ? '' : $_COOKIE['birthdate_value'];
+    $values['gender'] = empty($_COOKIE['gender_value']) ? 'unspecified' : $_COOKIE['gender_value'];
+    $values['languages'] = empty($_COOKIE['languages_value']) ? [] : explode(',', $_COOKIE['languages_value']);
+    $values['bio'] = empty($_COOKIE['bio_value']) ? '' : $_COOKIE['bio_value'];
+    $values['contract'] = empty($_COOKIE['contract_value']) ? '' : $_COOKIE['contract_value'];
+    
+    // Включаем форму
+    include('form.php');
+}
+// Обработка POST-запроса (валидация и сохранение)
+else {
+    $errors = FALSE;
+    
+    // Валидация ФИО
+    $fio_error = validateFullname($_POST['fio']);
+    if ($fio_error) {
+        setcookie('fio_error', '1', time() + 24 * 60 * 60);
+        setcookie('fio_error_msg', $fio_error, time() + 24 * 60 * 60);
+        $errors = TRUE;
+    }
+    setcookie('fio_value', $_POST['fio'], time() + 365 * 24 * 60 * 60);
+    
+    // Валидация телефона
+    $phone_error = validatePhone($_POST['phone']);
+    if ($phone_error) {
+        setcookie('phone_error', '1', time() + 24 * 60 * 60);
+        setcookie('phone_error_msg', $phone_error, time() + 24 * 60 * 60);
+        $errors = TRUE;
+    }
+    setcookie('phone_value', $_POST['phone'], time() + 365 * 24 * 60 * 60);
+    
+    // Валидация email
+    $email_error = validateEmail($_POST['email']);
+    if ($email_error) {
+        setcookie('email_error', '1', time() + 24 * 60 * 60);
+        setcookie('email_error_msg', $email_error, time() + 24 * 60 * 60);
+        $errors = TRUE;
+    }
+    setcookie('email_value', $_POST['email'], time() + 365 * 24 * 60 * 60);
+    
+    // Валидация даты рождения
+    $birthdate_error = validateBirthdate($_POST['birthdate']);
+    if ($birthdate_error) {
+        setcookie('birthdate_error', '1', time() + 24 * 60 * 60);
+        setcookie('birthdate_error_msg', $birthdate_error, time() + 24 * 60 * 60);
+        $errors = TRUE;
+    }
+    setcookie('birthdate_value', $_POST['birthdate'], time() + 365 * 24 * 60 * 60);
+    
+    // Валидация пола
+    $gender = isset($_POST['gender']) ? $_POST['gender'] : 'unspecified';
+    $gender_error = validateGender($gender);
+    if ($gender_error) {
+        setcookie('gender_error', '1', time() + 24 * 60 * 60);
+        setcookie('gender_error_msg', $gender_error, time() + 24 * 60 * 60);
+        $errors = TRUE;
+    }
+    setcookie('gender_value', $gender, time() + 365 * 24 * 60 * 60);
+    
+    // Валидация языков
+    $languages = isset($_POST['fav_langs']) ? $_POST['fav_langs'] : [];
+    $languages_error = validateLanguages($languages, $pdo);
+    if ($languages_error) {
+        setcookie('languages_error', '1', time() + 24 * 60 * 60);
+        setcookie('languages_error_msg', $languages_error, time() + 24 * 60 * 60);
+        $errors = TRUE;
+    }
+    setcookie('languages_value', implode(',', $languages), time() + 365 * 24 * 60 * 60);
+    
+    // Валидация биографии
+    $bio_error = validateBiography($_POST['bio']);
+    if ($bio_error) {
+        setcookie('bio_error', '1', time() + 24 * 60 * 60);
+        setcookie('bio_error_msg', $bio_error, time() + 24 * 60 * 60);
+        $errors = TRUE;
+    }
+    setcookie('bio_value', $_POST['bio'], time() + 365 * 24 * 60 * 60);
+    
+    // Валидация контракта
+    $contract = isset($_POST['contract_agreed']) ? $_POST['contract_agreed'] : '';
+    $contract_error = validateContract($contract);
+    if ($contract_error) {
+        setcookie('contract_error', '1', time() + 24 * 60 * 60);
+        setcookie('contract_error_msg', $contract_error, time() + 24 * 60 * 60);
+        $errors = TRUE;
+    }
+    setcookie('contract_value', $contract, time() + 365 * 24 * 60 * 60);
+    
+    // Если есть ошибки - перезагружаем страницу
+    if ($errors) {
+        header('Location: index.php');
+        exit();
+    }
+    
+    // Если ошибок нет - удаляем куки с признаками ошибок
+    $error_fields = ['fio', 'phone', 'email', 'birthdate', 'gender', 'languages', 'bio', 'contract'];
+    foreach ($error_fields as $field) {
+        setcookie($field . '_error', '', 100000);
+        setcookie($field . '_error_msg', '', 100000);
+    }
+    
+    // Сохранение в БД
+    try {
+        $pdo->beginTransaction();
         
-        <form action="" method="POST">
-            <!-- ФИО -->
-            <div class="field-group">
-                <label for="fullname">👤 ФИО *</label>
-                <div class="input-wrapper">
-                    <input type="text" id="fullname" name="fio" 
-                           <?php if ($errors['fio']) echo 'class="error-input"'; ?> 
-                           value="<?php echo htmlspecialchars($values['fio']); ?>" 
-                           placeholder="Иванов Иван Иванович" required>
-                </div>
-            </div>
-            
-            <!-- Телефон -->
-            <div class="field-group">
-                <label for="phone">📞 Телефон</label>
-                <div class="input-wrapper">
-                    <input type="tel" id="phone" name="phone" 
-                           <?php if ($errors['phone']) echo 'class="error-input"'; ?> 
-                           value="<?php echo htmlspecialchars($values['phone']); ?>" 
-                           placeholder="+7 (900) 123-45-67">
-                </div>
-            </div>
-            
-            <!-- Email -->
-            <div class="field-group">
-                <label for="email">✉️ E-mail *</label>
-                <div class="input-wrapper">
-                    <input type="email" id="email" name="email" 
-                           <?php if ($errors['email']) echo 'class="error-input"'; ?> 
-                           value="<?php echo htmlspecialchars($values['email']); ?>" 
-                           placeholder="dev@example.com" required>
-                </div>
-            </div>
-            
-            <!-- Дата рождения -->
-            <div class="field-group">
-                <label for="birthdate">🎂 Дата рождения</label>
-                <div class="input-wrapper">
-                    <input type="date" id="birthdate" name="birthdate" 
-                           <?php if ($errors['birthdate']) echo 'class="error-input"'; ?> 
-                           value="<?php echo htmlspecialchars($values['birthdate']); ?>">
-                </div>
-            </div>
-            
-            <!-- Пол -->
-            <div class="field-group">
-                <label>⚥ Пол</label>
-                <div class="input-wrapper radio-group <?php if ($errors['gender']) echo 'error-group'; ?>">
-                    <label><input type="radio" name="gender" value="male" <?php if ($values['gender'] == 'male') echo 'checked'; ?>> Мужской</label>
-                    <label><input type="radio" name="gender" value="female" <?php if ($values['gender'] == 'female') echo 'checked'; ?>> Женский</label>
-                    <label><input type="radio" name="gender" value="other" <?php if ($values['gender'] == 'other') echo 'checked'; ?>> Другой</label>
-                    <label><input type="radio" name="gender" value="unspecified" <?php if ($values['gender'] == 'unspecified' || empty($values['gender'])) echo 'checked'; ?>> Не указан</label>
-                </div>
-            </div>
-            
-            <!-- Языки программирования -->
-            <div class="field-group">
-                <label>💻 Любимые языки *</label>
-                <div class="input-wrapper">
-                    <select name="fav_langs[]" id="fav_langs" multiple size="6" 
-                            <?php if ($errors['languages']) echo 'class="error-input"'; ?>>
-                        <option value="Pascal" <?php if (in_array('Pascal', $values['languages'])) echo 'selected'; ?>>Pascal</option>
-                        <option value="C" <?php if (in_array('C', $values['languages'])) echo 'selected'; ?>>C</option>
-                        <option value="C++" <?php if (in_array('C++', $values['languages'])) echo 'selected'; ?>>C++</option>
-                        <option value="JavaScript" <?php if (in_array('JavaScript', $values['languages'])) echo 'selected'; ?>>JavaScript</option>
-                        <option value="PHP" <?php if (in_array('PHP', $values['languages'])) echo 'selected'; ?>>PHP</option>
-                        <option value="Python" <?php if (in_array('Python', $values['languages'])) echo 'selected'; ?>>Python</option>
-                        <option value="Java" <?php if (in_array('Java', $values['languages'])) echo 'selected'; ?>>Java</option>
-                        <option value="Haskell" <?php if (in_array('Haskell', $values['languages'])) echo 'selected'; ?>>Haskell</option>
-                        <option value="Clojure" <?php if (in_array('Clojure', $values['languages'])) echo 'selected'; ?>>Clojure</option>
-                        <option value="Prolog" <?php if (in_array('Prolog', $values['languages'])) echo 'selected'; ?>>Prolog</option>
-                        <option value="Scala" <?php if (in_array('Scala', $values['languages'])) echo 'selected'; ?>>Scala</option>
-                        <option value="Go" <?php if (in_array('Go', $values['languages'])) echo 'selected'; ?>>Go</option>
-                    </select>
-                    <div class="hint-text">⌘ Удерживайте Ctrl (Cmd) для выбора нескольких языков</div>
-                </div>
-            </div>
-            
-            <!-- Биография -->
-            <div class="field-group">
-                <label for="bio">📝 Биография</label>
-                <div class="input-wrapper">
-                    <textarea id="bio" name="bio" rows="4" 
-                              <?php if ($errors['bio']) echo 'class="error-input"'; ?> 
-                              placeholder="Расскажите о своем опыте в разработке, увлечениях, проектах..."><?php echo htmlspecialchars($values['bio']); ?></textarea>
-                </div>
-            </div>
-            
-            <!-- Контракт -->
-            <div class="field-group">
-                <label>📑 Согласие</label>
-                <div class="input-wrapper checkbox-wrapper <?php if ($errors['contract']) echo 'error-wrapper'; ?>">
-                    <input type="checkbox" id="contractCheck" name="contract_agreed" <?php if ($values['contract'] == 'on') echo 'checked'; ?> required>
-                    <label for="contractCheck">Я ознакомлен(а) с условиями пользовательского соглашения *</label>
-                </div>
-            </div>
-            
-            <!-- Кнопка сохранения -->
-            <div class="action-buttons">
-                <button type="submit" class="save-btn">💾 Сохранить</button>
-            </div>
-        </form>
-    </div>
-</div>
-</body>
-</html>
+        $stmt = $pdo->prepare("
+            INSERT INTO applications (fullname, phone, email, birthdate, gender, biography, contract_agreed)
+            VALUES (:fullname, :phone, :email, :birthdate, :gender, :biography, :contract)
+        ");
+        
+        $stmt->execute([
+            ':fullname' => $_POST['fio'],
+            ':phone' => $_POST['phone'] ?: null,
+            ':email' => $_POST['email'],
+            ':birthdate' => $_POST['birthdate'] ?: null,
+            ':gender' => $gender,
+            ':biography' => $_POST['bio'] ?: null,
+            ':contract' => isset($_POST['contract_agreed']) ? 1 : 0
+        ]);
+        
+        $applicationId = $pdo->lastInsertId();
+        
+        $stmtLang = $pdo->prepare("SELECT id FROM programming_languages WHERE name = ?");
+        $stmtInsert = $pdo->prepare("INSERT INTO application_languages (application_id, language_id) VALUES (?, ?)");
+        
+        foreach ($languages as $langName) {
+            $stmtLang->execute([$langName]);
+            $langId = $stmtLang->fetchColumn();
+            if ($langId) {
+                $stmtInsert->execute([$applicationId, $langId]);
+            }
+        }
+        
+        $pdo->commit();
+        
+        // Сохраняем куку об успешном сохранении
+        setcookie('save', '1', time() + 24 * 60 * 60);
+        
+    } catch (Exception $e) {
+        $pdo->rollBack();
+        setcookie('save_error', '1', time() + 24 * 60 * 60);
+        setcookie('save_error_msg', 'Ошибка БД: ' . $e->getMessage(), time() + 24 * 60 * 60);
+    }
+    
+    // Перенаправление
+    header('Location: index.php');
+    exit();
+}
+?>
